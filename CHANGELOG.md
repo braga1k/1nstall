@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.2 - 2026-11-28
+
+- Fix visible gradient banding across the dark and light themes: render the ambient light fields, light-mode window canvas, glass panel fills, cards, reflections and pointer-following hover lights in floating point with triangular-PDF Interleaved Gradient Noise (IGN) dithering, disable bilinear blur on dithered surfaces and remove the redundant 8-bit `BlurEffect` on the sidebar backdrops.
+
 ## 4.0.1 - 2026-11-20
 
 - Make the dark theme neutral: charcoal surfaces that look the same with every Windows accent colour. The accent now colours only what is selected or acts (buttons, switches, selected cards, the active page), as it already did in the light theme. 3.6 and 4.0.0 tinted the dark panels with the inverse of the accent over blue-grey and lavender, which clashed with some accent colours. The light theme and the monochrome option are unchanged.

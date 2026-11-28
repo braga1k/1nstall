@@ -1,4 +1,4 @@
-# Validation — 1nstall 4.0.1
+# Validation — 1nstall 4.0.2
 
 How 4.0 was specified from the 3.6 code, compared with it and built is recorded phase by phase in [rewrite/](rewrite/README.md) (in Portuguese), with the evidence for each claim. Commands are in [DEVELOPING.md](DEVELOPING.md). Local checks use fictional apps and data beside the test build; no personal application is installed or removed.
 
