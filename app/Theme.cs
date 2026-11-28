@@ -297,9 +297,78 @@ static class Theme {
         OneInstallAppearance.Apply(window,lightMode,Preferences.WindowsAccent,WindowsAccent(),lastGlass==true,nativeGlass);
         var installed=((Brush)window.Resources["ContentFill"]).CloneCurrentValue();
         var gradient=installed as GradientBrush;
-        if(gradient!=null) foreach(var stop in gradient.GradientStops) { Color shade=Monochrome(stop.Color); shade.A=255; stop.Color=shade; }
-        else { var solid=(SolidColorBrush)installed; solid.Color=Monochrome(solid.Color); }
-        window.Resources["InstalledCardFill"]=installed;
+        if(gradient!=null) {
+            foreach(var stop in gradient.GradientStops) { Color shade=Monochrome(stop.Color); shade.A=255; stop.Color=shade; }
+            window.Resources["InstalledCardFill"]=installed;
+        } else {
+            var solid=installed as SolidColorBrush;
+            if(solid!=null) { solid.Color=Monochrome(solid.Color); window.Resources["InstalledCardFill"]=solid; }
+        }
+        DitherMaterials();
+    }
+
+    static System.Windows.Media.Imaging.BitmapSource cardHoverBitmap, buttonHoverBitmap;
+
+    static void DitherResource(string key,int width,int height) {
+        var gradient=window.Resources[key] as GradientBrush;
+        if(gradient!=null) window.Resources[key]=OneInstallAppearance.Dither(gradient,width,height);
+    }
+
+    static ImageBrush HoverImageBrush(System.Windows.Media.Imaging.BitmapSource bitmap,double cx,double cy,double rx,double ry) {
+        var brush=new ImageBrush(bitmap) {
+            ViewportUnits=BrushMappingMode.RelativeToBoundingBox,
+            TileMode=TileMode.None,
+            Stretch=Stretch.Fill,
+            Viewport=new Rect(cx-rx,cy-ry,rx*2.0,ry*2.0)
+        };
+        brush.Freeze();
+        return brush;
+    }
+
+    static System.Windows.Media.Imaging.BitmapSource RadialGlow(Color peak,int width,int height) {
+        Color mid=Color.FromArgb((byte)Math.Round(peak.A*0.38),peak.R,peak.G,peak.B);
+        Color outer=Color.FromArgb(0,peak.R,peak.G,peak.B);
+        var stops=new GradientStopCollection {
+            new GradientStop(peak,0),
+            new GradientStop(mid,0.45),
+            new GradientStop(outer,1)
+        };
+        return OneInstallAppearance.DitherRadialBitmap(stops,width,height);
+    }
+
+    // Replace large/subtle gradient resources, hover lights and panel reflections with TPDF-dithered
+    // bitmaps so WPF's 8-bit rasterizer does not produce visible bands.
+    static void DitherMaterials() {
+        DitherResource("GlassPanelFill",258,816);
+        DitherResource("ContentFill",220,140);
+        DitherResource("InstalledCardFill",220,140);
+        DitherResource("GlassControlFill",256,64);
+        DitherResource("AccentSurfaceBrush",256,140);
+        DitherResource("AccentActionBrush",256,64);
+        DitherResource("ConfirmationFill",384,256);
+        if(window.Resources["CardLightColor"] is Color) {
+            cardHoverBitmap=RadialGlow((Color)window.Resources["CardLightColor"],480,480);
+            window.Resources["CardHoverBrush"]=HoverImageBrush(cardHoverBitmap,0.3,0.2,0.85,1.3);
+        }
+        if(window.Resources["ButtonLightColor"] is Color) {
+            buttonHoverBitmap=RadialGlow((Color)window.Resources["ButtonLightColor"],320,200);
+            window.Resources["ButtonHoverBrush"]=HoverImageBrush(buttonHoverBitmap,0.3,0.0,0.8,1.4);
+        }
+        if(!(window.Resources["ReflectionColor"] is Color) || !(window.Resources["ReflectionSoftColor"] is Color)) return;
+        Color reflPeak=(Color)window.Resources["ReflectionColor"];
+        var stops=new GradientStopCollection {
+            new GradientStop(reflPeak,0),
+            new GradientStop((Color)window.Resources["ReflectionSoftColor"],0.4),
+            new GradientStop(Color.FromArgb(0,reflPeak.R,reflPeak.G,reflPeak.B),1)
+        };
+        var reflection=OneInstallAppearance.DitherRadialBitmap(stops,640,820);
+        foreach(string name in new[]{"NavigationReflection","SetupReflection","RemovalReflection"}) {
+            var border=Find<Border>(name);
+            if(border==null) continue;
+            var existing=border.Background as ImageBrush;
+            Rect viewport=existing!=null?existing.Viewport:new Rect(0.2-1.2,0.06-0.5,2.4,1.0);
+            border.Background=new ImageBrush(reflection) { ViewportUnits=BrushMappingMode.RelativeToBoundingBox, TileMode=TileMode.None, Stretch=Stretch.Fill, Viewport=viewport };
+        }
     }
 
     // Move-GlassLight: the pointer-following highlight, at most 40 times a second.
@@ -308,10 +377,21 @@ static class Theme {
         long now=DateTime.UtcNow.Ticks;
         if(light.Tag is long && now-(long)light.Tag<250000) return;
         light.Tag=now;
+        var point=new Point(Math.Max(0.0,Math.Min(1.0,position.X/light.ActualWidth)),Math.Max(0.0,Math.Min(1.0,position.Y/light.ActualHeight)));
+        var image=light.Background as ImageBrush;
+        if(image!=null) {
+            if(image.IsFrozen) { image=image.Clone(); light.Background=image; }
+            double w=image.Viewport.Width, h=image.Viewport.Height;
+            if(!light.Name.EndsWith("Reflection",StringComparison.Ordinal)) {
+                var target=Math.Abs(w-1.6)<0.05?buttonHoverBitmap:cardHoverBitmap;
+                if(target!=null && image.ImageSource!=target) image.ImageSource=target;
+            }
+            image.Viewport=new Rect(point.X-w*0.5,point.Y-h*0.5,w,h);
+            return;
+        }
         var brush=light.Background as RadialGradientBrush;
         if(brush==null) return;
         if(brush.IsFrozen) { brush=brush.Clone(); light.Background=brush; }
-        var point=new Point(Math.Max(0.0,Math.Min(1.0,position.X/light.ActualWidth)),Math.Max(0.0,Math.Min(1.0,position.Y/light.ActualHeight)));
         brush.Center=point; brush.GradientOrigin=point;
     }
 

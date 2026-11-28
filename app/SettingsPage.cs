@@ -50,7 +50,8 @@ static class SettingsPage {
         surface.SetResourceReference(Border.BorderBrushProperty,"CardEdge");
         var layers=new Grid(); surface.Child=layers;
         var light=new Border { CornerRadius=new CornerRadius(15), Margin=new Thickness(-17), IsHitTestVisible=false, Opacity=0 };
-        light.Background=(Brush)XamlReader.Parse("<RadialGradientBrush xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Center=\"0.3,0.2\" GradientOrigin=\"0.3,0.2\" RadiusX=\"0.85\" RadiusY=\"1.3\"><GradientStop Color=\"{DynamicResource CardLightColor}\" Offset=\"0\"/><GradientStop Color=\"#00FFFFFF\" Offset=\"1\"/></RadialGradientBrush>");
+        RenderOptions.SetBitmapScalingMode(light,BitmapScalingMode.NearestNeighbor);
+        light.SetResourceReference(Border.BackgroundProperty,"CardHoverBrush");
         layers.Children.Add(light);
         var stack=new StackPanel(); layers.Children.Add(stack);
         surface.MouseEnter+=delegate { light.SetResourceReference(UIElement.OpacityProperty,"GlassHighlightsOpacity"); };
